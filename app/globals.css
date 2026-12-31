@@ -1,0 +1,80 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens. Colors are set on :root and swapped for dark mode either by the
+ * visitor's system preference or by an explicit data-theme on <html> (see lib/theme.ts).
+ * Contrast (WCAG): fg/bg > 15:1, muted/bg > 6:1, accent-text/bg > 5:1, accent-ink/accent > 6:1.
+ */
+:root {
+  --bg: #f4f3ef;
+  --fg: #0c0c0c;
+  --muted: #5e5b55;
+  --rule: #d8d6d0;
+  --accent: #ff5a1f; /* Signal orange: fills and large marks only in light mode */
+  --accent-text: #b93a0a; /* Orange that passes AA as body-size text on --bg */
+  --accent-ink: #0c0c0c; /* Text placed on an --accent fill */
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c0c0c;
+    --fg: #f2f1ec;
+    --muted: #a3a09a;
+    --rule: #2a2926;
+    --accent: #ff5a1f;
+    --accent-text: #ff5a1f;
+    --accent-ink: #0c0c0c;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #0c0c0c;
+  --fg: #f2f1ec;
+  --muted: #a3a09a;
+  --rule: #2a2926;
+  --accent: #ff5a1f;
+  --accent-text: #ff5a1f;
+  --accent-ink: #0c0c0c;
+  color-scheme: dark;
+}
+
+/* `dark:` follows the same rules as the tokens above. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text);
+  --color-accent-ink: var(--accent-ink);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
