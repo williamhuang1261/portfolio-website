@@ -54,8 +54,8 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[slug
           <Image
             src={project.cover.src}
             alt={project.cover.alt}
-            width={1280}
-            height={860}
+            width={project.cover.width}
+            height={project.cover.height}
             sizes="(min-width: 1152px) 1152px, 100vw"
             preload
             className="h-auto w-full"

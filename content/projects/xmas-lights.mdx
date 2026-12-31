@@ -1,0 +1,51 @@
+---
+title: Xmas Lights
+tagline: Animated Christmas lights strung under the macOS menu bar and along the Dock, with bulbs that swing when the cursor brushes past.
+tier: secondary
+order: 3
+date: 2026-12
+status: live
+categories: [native]
+stack: [Swift, SwiftUI, AppKit, Accessibility API]
+metrics:
+  - value: "7"
+    label: animation effects, from twinkle to chase
+  - value: "6"
+    label: bulb styles and 7 preset palettes
+  - value: 30 fps
+    label: animation in click-through overlay windows
+engineering:
+  architecture: A menu bar app that places click-through overlay windows along each screen's menu bar and the Dock, found through the Accessibility API
+  tooling: [Swift Package Manager]
+---
+
+## Overview
+
+A small macOS app that hangs Christmas lights under the menu bar on every display and drapes them
+over the Dock, wherever it sits and whether or not it auto-hides. Bulbs, palettes, effects, speed,
+size and glow are all configurable, and the bulbs swing on a damped spring when the cursor passes
+by.
+
+## How it works
+
+- **Finding the Dock.** macOS has no public API for the Dock's frame, so the app reads its position
+  and size through the Accessibility API, and re-reads it when it moves or hides.
+- **Staying out of the way.** The lights are borderless windows that ignore mouse events. Placed
+  above other windows, they sit one level below the Dock so they never cover Dock icons;
+  otherwise they sit on the desktop, behind every app.
+- **Reacting to the system.** Layout is recomputed when displays change, the machine wakes, or the
+  active Space changes, and animation pauses while the screen sleeps.
+
+<CodeSource path="Sources/LightsController.swift">
+
+```swift
+/// Above windows, edge strings sit just below the Dock so a bottom/side string never covers
+/// Dock icons. Otherwise they sit on the desktop, behind every app window.
+private var edgeLevel: NSWindow.Level {
+    settings.placement == .aboveWindows
+        ? NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) - 1)
+        : NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
+}
+```
+
+</CodeSource>

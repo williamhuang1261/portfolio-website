@@ -1,0 +1,182 @@
+---
+title: Quantitative Research Platform
+tagline: A modular backtesting and analytics platform in Java where indicators, strategies, data sources and compute kernels are plugins, with an optional C++/OpenMP kernel that matches Java bit for bit.
+tier: featured
+order: 1
+date: 2026-12
+status: live
+categories: [backend, systems]
+stack: [Java, Spring Boot, PostgreSQL, C++, OpenMP, JavaFX, Maven]
+metrics:
+  - value: "19"
+    label: Maven modules, with plugin boundaries enforced by the build
+  - value: "594"
+    label: automated tests, including golden-run integration tests
+  - value: "0.0"
+    label: tolerance between the Java and C++/OpenMP kernels
+  - value: 5.8×
+    label: native kernel vs single-threaded Java
+engineering:
+  architecture: 19 Maven modules around a core of types and 4 SPIs; indicators, strategies, data and compute kernels are discovered at runtime with ServiceLoader
+  tests: 594 tests, including an SPI contract test for every discovered plugin, an end-to-end golden run, and exact-equality tests across the Java/C++ boundary
+  ci: GitHub Actions on Ubuntu and macOS (with and without the native kernel), plus a merge gate that fails when golden-run numbers change without a docs update
+  tooling: [JUnit, Maven, GitHub Actions, Golden-run merge gate]
+links:
+  repo: https://github.com/williamhuang1261/quant-research-platform
+  docs: https://github.com/williamhuang1261/quant-research-platform/tree/main/docs
+cover:
+  src: /projects/quant-research-platform/cover.png
+  alt: The JavaFX research workbench showing the equity curve, drawdown and Monte Carlo summary of an SMA-crossover backtest.
+  width: 1180
+  height: 720
+---
+
+## Overview
+
+A research platform for backtesting trading strategies and analysing their results: an
+event-driven bar loop with cost and execution models, bootstrap and Monte Carlo validation, option
+pricing, portfolio construction, signal research, a TCP market-data feed, a PostgreSQL warehouse
+and a Spring Boot REST API. The same backtest runs from a CLI, a JavaFX workbench and over HTTP.
+
+The repository **publishes the structure, not the alpha.** Everything that could carry an edge is
+a plugin; the public repo ships textbook implementations, and proprietary signals drop into the
+same interfaces from a private jar without changing a line here.
+
+## The problem
+
+Backtests are easy to get wrong in ways that look like success: reading tomorrow's price by
+accident, tuning until the numbers look good, or changing a fill rule and silently restating every
+past result. The platform is designed so that the common mistakes are hard to make and the
+honest result is the one that gets published. The reference strategy loses money, and the README
+says so.
+
+## Architecture
+
+<ArchitectureDiagram
+  caption="Dependencies point down. The app reaches indicators and the native kernel only at runtime, through the registry, so it never compiles against an implementation."
+  layers={[
+    { name: "Front ends", nodes: ["CLI", "JavaFX workbench", "Spring Boot REST API"] },
+    {
+      name: "Domains",
+      nodes: [
+        "Backtest engine",
+        "Execution models (market-open, LOB)",
+        "Matching engine",
+        "Options & swaps",
+        "Portfolio optimizers",
+        "Signals",
+        "Reports",
+      ],
+    },
+    {
+      name: "Services",
+      nodes: [
+        "Bootstrap & Monte Carlo stats",
+        "P&L attribution",
+        "TCP bar feed",
+        "PostgreSQL warehouse",
+      ],
+    },
+    {
+      name: "Core",
+      nodes: [
+        "Bar · BarSeries · Params · Signal",
+        "4 SPIs: Indicator · Strategy · MarketDataProvider · ComputeEngine",
+        "Plugin registry",
+      ],
+    },
+    {
+      name: "Plugins (runtime)",
+      nodes: ["Indicators (SMA, EMA, RSI…)", "Strategies", "CSV data", "C++/OpenMP kernel via FFM"],
+    },
+  ]}
+/>
+
+<Decision title="Plugins at the edges, enforced by the build">
+  Indicators, strategies, data providers and compute kernels are discovered with Java's
+  `ServiceLoader`. The engine carries the indicators module only as a *test* dependency, and its
+  reference strategy resolves `sma` through the registry at runtime. The plugin boundary is enforced
+  by the module graph rather than described in a document.
+</Decision>
+
+<Decision title="Prevent look-ahead with the type, not a rule">
+  A strategy receives a `BarSeries` view that ends at the bar being decided, so tomorrow's close is
+  simply not in the object it was handed. The engine then fills at the *next* bar's open, the
+  earliest price a decision could honestly trade at.
+</Decision>
+
+<CodeSource path="qrp-core/…/core/spi/Strategy.java" href="https://github.com/williamhuang1261/quant-research-platform/blob/ef1efaece6b8ea02d7da3522462506d3a10241f9/qrp-core/src/main/java/io/github/williamhuang1261/qrp/core/spi/Strategy.java#L7-L41">
+
+```java
+/**
+ * A rule that turns visible history into a target exposure.
+ *
+ * <p>The engine passes {@code visible}, a view ending at the bar being decided,
+ * so a strategy <em>cannot</em> read a price it would not have had. Look-ahead
+ * bias is the failure that makes a backtest worthless, and it is prevented here
+ * structurally rather than by convention.
+ */
+public interface Strategy {
+
+    String id();
+
+    /** Called once before the first bar. Validate parameters here, loudly. */
+    default void onStart(BarSeries fullSeries, Params params) {
+    }
+
+    /** Bars needed before the first meaningful decision; earlier bars are skipped. */
+    default int warmup(Params params) {
+        return 0;
+    }
+
+    /**
+     * @param visible history up to and including the current bar, never empty
+     * @return the exposure the strategy wants after this bar
+     */
+    Signal onBar(BarSeries visible, Params params);
+}
+```
+
+</CodeSource>
+
+<Decision title="Specify the random generator so results can't depend on the engine">
+  SplitMix64 is transcribed into both Java and C++ with the published constants, and each bootstrap
+  draw is seeded from its own index. The sequential Java path, the parallel Java path and the OpenMP
+  kernel agree bit for bit, tested with `assertArrayEquals(..., 0.0)` across block sizes, seeds and
+  draw counts. Choosing a compute engine cannot change a research result.
+</Decision>
+
+## Results
+
+The native kernel is **5.8× faster than single-threaded Java, and no faster than Java's parallel
+streams** (0.91× at 100,000 draws). Both parallelise the same loop and the JIT compiles the inner
+sum about as well as `-O3`. The kernel stays because exact agreement across a language boundary
+says more about the architecture than a speedup would have.
+
+| Draws   | Java, 1 thread | Java, parallel | OpenMP  |
+| ------- | -------------- | -------------- | ------- |
+| 1,000   | 1.0 ms         | 0.3 ms         | 0.2 ms  |
+| 10,000  | 9.3 ms         | 1.5 ms         | 1.6 ms  |
+| 100,000 | 92.4 ms        | 14.6 ms        | 15.9 ms |
+
+Three tests carry the most weight:
+
+- **`IndicatorContractTest`** reads `META-INF/services`, checks the registry found exactly those
+  providers, and holds every one to the SPI contract. A private indicator on the classpath is
+  tested by the same rules without editing the test.
+- **`BacktestIntegrationTest`** pins one run end to end across all modules. Change the fill
+  timing, share rounding or cost model and it fails instead of silently restating results.
+- **`NativeComputeEngineTest`** is the exact-equality suite. Without a C++ toolchain it skips and
+  says why, so an unbuilt kernel never passes as if it had been checked.
+
+A CI **merge gate** diffs the pinned numbers in the golden-run tests between a pull request's base
+and head, and fails if any changed without a matching `docs/` update.
+
+## Takeaways
+
+- **Make the wrong thing impossible, not just discouraged.** Look-ahead bias and plugin leakage
+  are both prevented by types and the module graph rather than by convention.
+- **One backtest is an anecdote.** Resampling the returns says two thirds of plausible orderings
+  of the reference strategy also lose; the distribution is the finding.
+- **Report the benchmark that survives a rerun.** Comparing the native kernel with one Java
+  thread would have produced a better headline and a worse claim.

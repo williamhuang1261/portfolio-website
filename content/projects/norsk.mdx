@@ -1,0 +1,80 @@
+---
+title: Norsk
+tagline: An iOS app and Home Screen widget that teaches the 1,000 most common Norwegian words, one word an hour, with native audio for each.
+tier: secondary
+order: 1
+date: 2026-10
+status: live
+categories: [native]
+stack: [Swift, SwiftUI, WidgetKit, Python]
+metrics:
+  - value: "1,000"
+    label: words, each with generated Norwegian audio
+  - value: 08–22
+    label: a new word every hour on the Home Screen
+  - value: "0"
+    label: stored schedule state, shared by app and widget
+engineering:
+  architecture: SwiftUI app and WidgetKit extension sharing one deterministic schedule and an App Group store; a Python build step generates the word list and audio
+  tooling: [XcodeGen, edge-tts]
+---
+
+## Overview
+
+I built Norsk to learn Norwegian vocabulary during my exchange at NTNU. A Home Screen widget shows
+a new word every hour from 08:00 to 22:00, tapping it opens the word in the app with its
+pronunciation, and a local notification announces each new word.
+
+## Architecture
+
+<ArchitectureDiagram
+  layers={[
+    {
+      name: "Build time",
+      nodes: [
+        "build_words.py",
+        "Curated list + word pool",
+        "edge-tts (nb-NO voice)",
+        "words.json + 1,000 audio clips",
+      ],
+    },
+    {
+      name: "Shared code",
+      nodes: ["Word + WordStore", "Schedule (time → word)", "SharedStore (App Group)"],
+    },
+    { name: "Targets", nodes: ["SwiftUI app", "WidgetKit widget", "Local notifications"] },
+  ]}
+/>
+
+<Decision title="Compute the schedule, don't store it">
+  The word shown at any moment is a pure function of the time: three 3-week phases, each walking
+  through a third of the list, with about 70% of hourly slots introducing a new word and the rest
+  reviewing earlier ones. The app, the widget and the notifications all call the same function, so
+  they can never disagree and there is no state to sync.
+</Decision>
+
+<Decision title="Share only what the schedule can't know">
+  The one thing the schedule can't compute is a word the user pulled early from the app. That single
+  override lives in an App Group store that the widget reads before falling back to the schedule.
+</Decision>
+
+<CodeSource path="Widget/NorskWidget.swift">
+
+```swift
+func getTimeline(in context: Context, completion: @escaping (Timeline<WordEntry>) -> Void) {
+    let slot = Schedule.slot(at: .now)
+    // Now: the word pulled with "Hent nytt ord" in this slot, otherwise the scheduled one.
+    var entries = [WordEntry(date: .now, word: SharedStore.extraWord(inSlot: slot) ?? Schedule.word(at: .now))]
+    // Pre-compute the next 24 slots (about 1.5 days; hourly 08–22).
+    for offset in 1..<24 {
+        let start = Schedule.slotStart(slot + offset)
+        entries.append(WordEntry(date: start, word: Schedule.word(at: start)))
+    }
+    completion(Timeline(entries: entries, policy: .atEnd))
+}
+```
+
+</CodeSource>
+
+iOS keeps at most 64 pending local notifications, so the app schedules the next ~60 slots
+(about four days) and tops them up whenever it opens.

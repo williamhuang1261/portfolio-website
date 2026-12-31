@@ -11,7 +11,7 @@ export function ContactBlock() {
         Let&apos;s build something fast.
       </h2>
       <p className="mt-6 max-w-xl text-lg">
-        Open to internships and new-grad roles in systems, backend and ML infrastructure.
+        Open to internship opportunities in systems, backend and ML infrastructure.
       </p>
       <a
         href={`mailto:${site.email}`}

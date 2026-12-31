@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   filterByCategory,
@@ -85,5 +87,19 @@ describe("content/projects", () => {
 
   it("has exactly one flagship", () => {
     expect(getAllProjects().filter((p) => p.tier === "flagship")).toHaveLength(1);
+  });
+
+  it("every cover exists in public/ with the declared PNG dimensions", () => {
+    for (const { slug, cover } of getAllProjects()) {
+      if (!cover) continue;
+      const file = path.join(process.cwd(), "public", cover.src);
+      expect(fs.existsSync(file), `${slug}: ${cover.src} is missing`).toBe(true);
+      // PNG stores width and height as big-endian uint32s at bytes 16-23 (IHDR chunk).
+      const header = fs.readFileSync(file).subarray(0, 24);
+      expect([header.readUInt32BE(16), header.readUInt32BE(20)], slug).toEqual([
+        cover.width,
+        cover.height,
+      ]);
+    }
   });
 });

@@ -22,6 +22,8 @@ const linksSchema = z.strictObject({
 const coverSchema = z.strictObject({
   src: z.string().startsWith("/"),
   alt: z.string().min(1),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
 });
 
 export const tiers = ["flagship", "featured", "secondary"] as const;
