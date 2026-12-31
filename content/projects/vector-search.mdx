@@ -133,17 +133,20 @@ public:
     virtual std::string_view type() const = 0;
     virtual std::size_t size() const = 0;
     virtual std::size_t memory_bytes() const = 0;
+    // ...
 
     /// Replace the contents with `base` (training included, for indexes that train).
     virtual void build(MatrixView<float> base) = 0;
     /// Streaming build: train() on a sample, then add() the data in batches.
     virtual bool supports_streaming() const { return false; }
+    // ...
     virtual bool supports_filters() const { return false; }
     virtual bool supports_deletes() const { return false; }
-
+    // ...
     virtual void add(MatrixView<float> vectors) = 0;
     virtual SearchResult search(MatrixView<float> queries, std::size_t k,
                                 const SearchParams& params) const = 0;
+    // ... save/load, protected helpers
 };
 ```
 

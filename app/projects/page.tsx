@@ -19,6 +19,7 @@ export default function ProjectsPage() {
         Each one has a write-up covering the problem, the architecture, the decisions behind it and
         the measured results.
       </p>
+      <h2 className="sr-only">All projects</h2>
       <ProjectExplorer projects={getAllProjects()} />
     </Container>
   );
