@@ -65,6 +65,16 @@
   --font-mono: var(--font-geist-mono);
 }
 
+html {
+  scroll-padding-top: 5rem; /* Keeps anchored sections clear of the sticky header */
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
 body {
   background: var(--bg);
   color: var(--fg);

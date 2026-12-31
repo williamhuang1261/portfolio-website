@@ -1,0 +1,77 @@
+---
+title: Trading strategizer
+tagline: A trading analytics tool with each layer in the language suited to it, Python for data and the dashboard and a dependency-free C++ engine for the math, connected only by CSV and JSON.
+tier: secondary
+order: 2
+date: 2026-07
+status: archived
+categories: [systems, backend]
+stack: [C++17, Python, CMake, Streamlit, yfinance]
+metrics:
+  - value: "0"
+    label: third-party dependencies in the C++ engine
+  - value: "5"
+    label: CTest suites (statistics, returns, ratios, stress, strategies)
+  - value: "3"
+    label: strategies backtested side by side
+engineering:
+  architecture: Three decoupled layers (Python data, C++ analytics engine, Streamlit UI) that communicate over CSV and JSON files
+  tests: 5 CTest binaries on a small header-only test harness
+  tooling: [CMake, CTest]
+---
+
+## Overview
+
+A tool for analysing a stock and testing simple strategies against it: risk and return ratios
+(Sharpe, Sortino, Calmar, drawdown), tail risk (historical VaR and expected shortfall, shock
+scenarios), and backtests of SMA crossover, momentum and mean-reversion strategies.
+
+## Architecture
+
+<ArchitectureDiagram
+  caption="The data layer never imports the engine and the UI never does math. Each layer can be run, tested and replaced on its own."
+  layers={[
+    { name: "Data (Python)", nodes: ["yfinance aggregator", "CSV per symbol"] },
+    {
+      name: "Engine (C++)",
+      nodes: [
+        "Returns & statistics",
+        "Ratios",
+        "Stress & VaR",
+        "Strategies",
+        "JSON writer",
+        "strategizer CLI",
+      ],
+    },
+    { name: "UI (Python)", nodes: ["Engine bridge", "Streamlit dashboard"] },
+  ]}
+/>
+
+<Decision title="Files as the contract between languages">
+  Instead of bindings, the layers talk through plain files: Python writes a CSV with `Date` and
+  `Close` columns, the C++ CLI reads it and prints a JSON report. The engine works on any CSV with
+  no Python at all, and each side can be tested in isolation.
+</Decision>
+
+<CodeSource path="engine/include/strategizer/stress.hpp">
+
+```cpp
+// Stress / tail-risk report for a daily return series.
+struct StressReport {
+    double var_95 = 0.0;   // historical Value-at-Risk, reported as a positive loss
+    double var_99 = 0.0;
+    double cvar_95 = 0.0;  // expected shortfall beyond VaR-95 (positive loss)
+    double worst_day = 0.0;
+    double best_day = 0.0;
+    double three_sigma_move = 0.0;  // -3 * daily stddev
+    std::vector<ScenarioResult> scenarios;
+};
+
+StressReport compute_stress(const std::vector<double>& returns,
+                            double current_value);
+```
+
+</CodeSource>
+
+The ideas here grew into the much larger [Quantitative Research
+Platform](#quant-research-platform).

@@ -3,7 +3,11 @@ import { site } from "@/lib/site";
 
 export function ContactBlock() {
   return (
-    <section aria-labelledby="contact-title" className="bg-accent p-8 text-accent-ink sm:p-14">
+    <section
+      id="contact"
+      aria-labelledby="contact-title"
+      className="bg-accent p-8 text-accent-ink sm:p-14"
+    >
       <h2
         id="contact-title"
         className="max-w-3xl text-4xl leading-none font-black tracking-tighter sm:text-6xl"
@@ -11,7 +15,7 @@ export function ContactBlock() {
         Let&apos;s build something fast.
       </h2>
       <p className="mt-6 max-w-xl text-lg">
-        Open to internships and new-grad roles in systems, backend and ML infrastructure.
+        Open to internship opportunities in systems, backend and ML infrastructure.
       </p>
       <a
         href={`mailto:${site.email}`}

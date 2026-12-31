@@ -6,13 +6,14 @@ import { Figure } from "@/components/mdx/Figure";
 
 // Element styles for project write-ups, plus the components MDX files can use.
 const components: MDXComponents = {
+  // Write-ups render inside a project (an h3), so their ## and ### become h4 and h5.
   h2: (props) => (
-    <h2
-      className="mt-16 mb-6 border-t border-fg pt-6 text-3xl font-black tracking-tight sm:text-4xl"
+    <h4
+      className="mt-14 mb-5 border-t border-fg pt-5 text-2xl font-black tracking-tight first:mt-0 sm:text-3xl"
       {...props}
     />
   ),
-  h3: (props) => <h3 className="mt-10 mb-3 text-xl font-bold" {...props} />,
+  h3: (props) => <h5 className="mt-10 mb-3 text-xl font-bold" {...props} />,
   p: (props) => <p className="my-5 leading-relaxed" {...props} />,
   a: (props) => (
     <a

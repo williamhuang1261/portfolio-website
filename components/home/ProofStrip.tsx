@@ -2,7 +2,7 @@ const proofs = [
   { value: "1.5×", label: "faster than FAISS, in a vector search engine written from scratch" },
   { value: "100M", label: "vectors indexed and searched on a 16 GB laptop" },
   { value: "−78%", label: "operator deployment time for trading infrastructure at Morgan Stanley" },
-  { value: "452", label: "automated tests behind a 13-module plugin architecture" },
+  { value: "594", label: "automated tests behind a 19-module plugin architecture" },
 ];
 
 export function ProofStrip() {

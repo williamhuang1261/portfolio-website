@@ -1,0 +1,141 @@
+---
+title: Basket
+tagline: Multi-store grocery optimization. Given a shopping list, nearby stores and how many you'll visit, it picks the stores and splits the list for the lowest bill, with bilingual hybrid product search.
+tier: featured
+order: 2
+date: 2026-12
+status: live
+categories: [full-stack, backend, ml-infra]
+stack:
+  [TypeScript, React, Node.js, Express, MongoDB Atlas, Vertex AI, OpenSearch, AWS SQS, Socket.IO]
+metrics:
+  - value: 1023×
+    label: faster than exhaustive search at 18 stores
+  - value: 0.65–5.65%
+    label: mean gap to the true optimum
+  - value: 1 − 1/e
+    label: guaranteed share of optimal savings (greedy)
+  - value: "230"
+    label: unit tests across client and API
+engineering:
+  architecture: React client and Express API; an exact solver and a submodular greedy solver behind one entry point that picks by search-space size; hybrid vector + full-text search that degrades to full-text when embeddings fail
+  tests: 88 client tests and 142 API unit tests (Vitest), plus a benchmark against the exhaustive optimum as ground truth
+  tooling: [Vitest, TypeScript strict, Benchmarks, Docker Compose]
+links:
+  repo: https://github.com/williamhuang1261/BASKET_FRONTEND
+---
+
+## Overview
+
+Grocery prices differ enough between nearby stores that the cheapest basket is rarely bought in
+one place, but nobody visits nine stores. Basket answers the constrained question: given **m**
+items, **n** nearby stores and a willingness to visit at most **k**, which stores minimise the
+total bill, and what should be bought where?
+
+It is split into a [React client](https://github.com/williamhuang1261/BASKET_FRONTEND), which holds the solvers, and an [Express API](https://github.com/williamhuang1261/BASKET_BACKEND) for
+the catalogue, bilingual search and accounts. The interface is in English and French throughout.
+
+## The problem
+
+Once the stores are chosen the rest is easy: buy each item wherever it is cheapest among them.
+Choosing the stores is the hard part. It generalises maximum coverage, so no exact algorithm
+avoids searching, and C(n, k) grows fast: 18 stores choose 7 is already 31,824 sets.
+
+## Architecture
+
+<ArchitectureDiagram
+  caption="The solver runs in the client; the API handles search, accounts and catalogue writes. Reindexing and feature computation are kept off the request path."
+  layers={[
+    {
+      name: "Client",
+      nodes: [
+        "React + TanStack Query",
+        "solveBasket (exact | greedy)",
+        "Haversine travel cost",
+        "A/B experiment",
+        "Socket.IO shared baskets",
+      ],
+    },
+    { name: "API", nodes: ["Rate limiter", "Hybrid search", "Firebase auth", "Role guards"] },
+    {
+      name: "Retrieval",
+      nodes: [
+        "Vertex AI multilingual embeddings",
+        "MongoDB Atlas vector + full-text",
+        "OpenSearch BM25 + kNN",
+      ],
+    },
+    {
+      name: "Off the request path",
+      nodes: ["SQS reindex queue + worker", "Spark batch store features"],
+    },
+  ]}
+/>
+
+<Decision title="Exact when affordable, greedy with a guarantee when not">
+  The savings function is monotone and submodular, so greedy selection is guaranteed at least (1 −
+  1/e) ≈ 63% of the optimal savings (Nemhauser, Wolsey and Fisher, 1978). `solveBasket` computes
+  C(n, k) up front: exact while the space fits a 20,000-set budget, greedy above it.
+</Decision>
+
+<Decision title="Say which solver answered">
+  Every result carries `method`, `complete` and `searchSpace`, so the UI can tell a proven optimum
+  from an approximation instead of presenting both as the same claim.
+</Decision>
+
+<CodeSource path="src/utils/Optimization/solveBasket.ts" href="https://github.com/williamhuang1261/BASKET_FRONTEND/blob/9cb74fb921ffee4e49db748a806cab8d36802a62/src/utils/Optimization/solveBasket.ts#L91-L141">
+
+```ts
+const solveBasket = (
+  matrix: Matrix,
+  supplierCount: number,
+  maxStores: number,
+  budget: number = DEFAULT_SEARCH_BUDGET,
+  visitCostPerStore: number | number[] = 0,
+): SolveResult => {
+  // Asking for more stores than exist is not an error, it just means no limit
+  const stores = Math.max(0, Math.min(maxStores, supplierCount));
+  const space = searchSpace(supplierCount, stores);
+
+  if (space > 0 && space <= budget) {
+    const exact = optimize(matrix, genCombinations(supplierCount, stores));
+    // ... return the cheapest set, tagged method: "exhaustive"
+  }
+
+  const approx = greedyOptimize(matrix, supplierCount, stores, visitCostPerStore);
+  // ... return it tagged method: "greedy", with complete and searchSpace
+};
+```
+
+</CodeSource>
+
+<Decision title="Search gets worse, it doesn't go down">
+  Search fuses a vector retriever (for intent, like "something for baking cookies") with full-text
+  (for exact names) in a single MongoDB aggregation. Embeddings need a network call to Vertex AI;
+  when it fails or runs slow, the pipeline drops to full-text only instead of failing the request.
+</Decision>
+
+## Results
+
+Benchmarked on random 25-item baskets against the exhaustive optimum as ground truth:
+
+| Stores available | Visit | Sets C(n,k) | Exhaustive | Greedy   | Speedup | Mean gap | Worst gap |
+| ---------------- | ----- | ----------- | ---------- | -------- | ------- | -------- | --------- |
+| 8                | 3     | 56          | 0.111 ms   | 0.024 ms | 5×      | 0.65%    | 9.17%     |
+| 12               | 5     | 792         | 0.800 ms   | 0.023 ms | 35×     | 3.90%    | 22.18%    |
+| 14               | 6     | 3,003       | 2.882 ms   | 0.019 ms | 152×    | 3.22%    | 19.31%    |
+| 18               | 7     | 31,824      | 29.583 ms  | 0.029 ms | 1023×   | 5.65%    | 28.73%    |
+
+Greedy is cheap on average and unreliable individually: one basket landed **28.73%** over the
+optimum. That is the whole argument for `solveBasket`: a shopper with a few nearby stores should
+never pay for an approximation, and greedy is reserved for dense areas where exact search no
+longer fits in a click handler.
+
+## Takeaways
+
+- **Report the worst case next to the mean.** Averages hid that greedy could be far off on a
+  single basket; the table shows both.
+- **A guarantee is not a promise about your metric.** The (1 − 1/e) bound covers savings, not the
+  bill, so the repository measures the gap instead of quoting the bound.
+- **Design for the dependency failing.** The embedding call is the slowest, flakiest part of
+  search, so its failure path is a first-class code path.

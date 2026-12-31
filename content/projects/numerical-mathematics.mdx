@@ -1,0 +1,128 @@
+---
+title: "Numerical mathematics: interpolation"
+tagline: Interpolation methods implemented from scratch in Python and NumPy, tested against SciPy, and served through a FastAPI service and a web app where you type a function and check the error yourself.
+tier: featured
+order: 4
+date: 2026-12
+status: live
+categories: [backend, full-stack]
+stack: [Python, NumPy, SymPy, FastAPI, Plotly, Vercel]
+metrics:
+  - value: "2.4e-3"
+    label: Runge error with Chebyshev nodes (n = 30)
+  - value: "2.4e+3"
+    label: the same with equidistant nodes
+  - value: 1000+
+    label: nodes, stable thanks to log-space weights
+  - value: ≥ 90%
+    label: test coverage enforced in CI
+engineering:
+  architecture: A library (nodes, interpolators behind one base class, error norms, optimisation) with a separate service layer (parsing, method registry, FastAPI) deployed as a Vercel Python function
+  tests: ~400 pytest and Hypothesis tests, checked against SciPy and the numbers from the original course report
+  ci: GitHub Actions on Python 3.11–3.13 running ruff lint, ruff format and pytest with a 90% coverage floor
+  tooling: [pytest, Hypothesis, ruff, Coverage]
+links:
+  demo: https://numerical-mathematics.vercel.app
+  repo: https://github.com/williamhuang1261/numerical-mathematics
+  docs: https://numerical-mathematics.vercel.app/api/docs
+cover:
+  src: /projects/numerical-mathematics/cover.png
+  alt: The Interpolation Lab web app comparing equidistant and Chebyshev nodes on the Runge function, with equidistant nodes oscillating wildly near the ends.
+  width: 2560
+  height: 1720
+---
+
+## Overview
+
+Interpolation methods from a numerical mathematics course (TMA4215 at NTNU), rebuilt from scratch:
+Lagrange, barycentric Lagrange, Newton divided differences, Hermite, piecewise polynomials, linear
+and cubic splines, radial basis functions, and gradient-based optimal node placement. A web app
+lets anyone type a function, pick a method and nodes, and see the interpolant, the pointwise error
+and the classical error bound.
+
+## The problem
+
+Textbook formulas are exact in exact arithmetic. In floating point, three ways of computing the
+same polynomial can give three different answers, and only one survives large n. The project's
+goal was to implement the methods so that they stay correct at the edges: many nodes, tiny or
+huge intervals, and ill-conditioned systems.
+
+## Architecture
+
+<ArchitectureDiagram
+  caption="The library knows nothing about HTTP. The service layer parses untrusted input and maps method names to interpolators."
+  layers={[
+    { name: "Front end", nodes: ["Static page (Plotly, KaTeX)", "Jupyter notebooks"] },
+    {
+      name: "Service",
+      nodes: ["FastAPI app", "Method registry", "Safe expression parser (SymPy)"],
+    },
+    {
+      name: "Library",
+      nodes: [
+        "Interpolator base class",
+        "Barycentric · Newton · Hermite · Splines · RBF",
+        "Node distributions",
+        "Error norms & bounds",
+        "Node optimisation",
+      ],
+    },
+  ]}
+/>
+
+<Decision title="Compute the weights in log space">
+  Barycentric weights are products of n differences, which overflow or underflow past about 1,000
+  nodes. Forming them in log space and normalising by the largest keeps them finite, since the
+  formula only needs them up to a common factor.
+</Decision>
+
+<CodeSource path="src/nummath/interpolation/barycentric.py" href="https://github.com/williamhuang1261/numerical-mathematics/blob/9dc899f303bfdce6f160c5b4ba4bcb1e19f391c4/src/nummath/interpolation/barycentric.py#L18-L28">
+
+```python
+def _fit(self) -> None:
+    x = self.nodes
+    # the product of n differences over/underflows for large n, so the
+    # weights are formed in log space; they are only needed up to a common
+    # factor, which lets us normalise by the largest one
+    diff = x[:, None] - x[None, :]
+    np.fill_diagonal(diff, 1.0)
+    log_w = -np.sum(np.log(np.abs(diff)), axis=1)
+    sign = np.prod(np.sign(diff), axis=1)
+    self.weights = sign * np.exp(log_w - log_w.max())
+    self._span = x.max() - x.min() or 1.0
+```
+
+</CodeSource>
+
+<Decision title="Treat typed functions as untrusted input">
+  SymPy uses `eval` internally, so text is first checked against a whitelist of characters and
+  names, with bounded length and number size, and constants are computed in float64 before SymPy
+  sees anything. Input such as `__import__('os')` or `9^9^9^9` is rejected in milliseconds.
+</Decision>
+
+## Results
+
+<Figure
+  src="/projects/numerical-mathematics/convergence.png"
+  alt="Error against polynomial degree for several methods on the Runge function: equidistant nodes diverge while Chebyshev nodes converge."
+  width={2560}
+  height={1520}
+  caption="The Runge phenomenon in the app's Convergence tab: equidistant nodes diverge as n grows, Chebyshev nodes converge."
+/>
+
+- On the Runge function with 30 nodes, Chebyshev extrema give a max error of **2.4 × 10⁻³**;
+  equidistant nodes give **2.4 × 10³**.
+- Barycentric interpolation stays stable to thousands of Chebyshev nodes.
+- Newton's form, with nodes rescaled to [-1, 1] and put in Leja order, avoids the accuracy loss
+  that otherwise starts around n ≈ 50.
+- The test suite reproduces the numbers from the course report (such as the Runge error of 2388
+  at n = 30), the expected convergence orders, and agreement with SciPy.
+
+## Takeaways
+
+- **The formula and the algorithm are different things.** Lagrange, barycentric and Newton
+  compute the same polynomial; only some of them survive floating point.
+- **Scale invariance has to be designed in.** Splines returned NaN on [0, 1e-160] until the code
+  worked in units of the interval.
+- **Conditioning sets how many digits you can trust.** An RBF system with a condition number above
+  10¹⁶ returns numbers with no meaningful digits.

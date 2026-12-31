@@ -12,7 +12,7 @@ export function EngineeringPanel({ engineering, stack }: EngineeringPanelProps) 
 
   return (
     <aside aria-label="Engineering at a glance" className="border border-fg p-5">
-      <h2 className="font-mono text-xs tracking-widest text-muted uppercase">Engineering</h2>
+      <p className="font-mono text-xs tracking-widest text-muted uppercase">Engineering</p>
       <dl className="mt-4 space-y-4">
         {facts.map((fact) => (
           <div key={fact.label}>

@@ -1,58 +1,54 @@
-import { FlagshipSpotlight } from "@/components/home/FlagshipSpotlight";
 import { Hero } from "@/components/home/Hero";
 import { ProofStrip } from "@/components/home/ProofStrip";
-import { ProjectCard } from "@/components/project/ProjectCard";
+import { ProjectRow } from "@/components/project/ProjectRow";
+import { AboutSection } from "@/components/profile/AboutSection";
 import { ContactBlock } from "@/components/profile/ContactBlock";
 import { ExperienceList } from "@/components/profile/ExperienceList";
 import { SkillGrid } from "@/components/profile/SkillGrid";
 import { Container } from "@/components/ui/Container";
 import { SectionHeading } from "@/components/ui/SectionHeading";
-import { experience, skillGroups } from "@/content/profile";
+import { awards, bio, education, experience, skillGroups } from "@/content/profile";
 import { getAllProjects } from "@/lib/content/projects";
 
 export default function Home() {
   const projects = getAllProjects();
-  const flagship = projects.find((p) => p.tier === "flagship");
-  const featured = projects.filter((p) => p.tier === "featured");
+  const main = projects.filter((p) => p.tier !== "secondary");
+  const more = projects.filter((p) => p.tier === "secondary");
 
   return (
     <Container>
       <Hero />
       <ProofStrip />
 
-      <section aria-labelledby="work" className="mt-24">
-        <SectionHeading
-          id="work"
-          index="01"
-          title="Selected work"
-          action={{ href: "/projects", label: "All projects" }}
-        />
-        {flagship && <FlagshipSpotlight project={flagship} />}
-        {featured.length > 0 && (
-          <div className="mt-6 grid gap-6 md:grid-cols-2">
-            {featured.map((project) => (
-              <ProjectCard key={project.slug} project={project} />
+      <section id="work" aria-labelledby="work-title" className="mt-24">
+        <SectionHeading id="work-title" index="01" title="Selected work" />
+        {main.map((project, i) => (
+          <ProjectRow key={project.slug} project={project} index={i + 1} />
+        ))}
+        {more.length > 0 && (
+          <>
+            <h3 className="mt-16 mb-2 font-mono text-sm tracking-widest text-muted uppercase">
+              More projects
+            </h3>
+            {more.map((project, i) => (
+              <ProjectRow key={project.slug} project={project} index={main.length + i + 1} />
             ))}
-          </div>
+          </>
         )}
       </section>
 
-      <section aria-labelledby="experience" className="mt-24">
-        <SectionHeading
-          id="experience"
-          index="02"
-          title="Experience"
-          action={{ href: "/about", label: "Full background" }}
-        />
-        <ExperienceList
-          items={experience}
-          variant="compact"
-          projectSlugs={projects.map((p) => p.slug)}
-        />
+      <section id="experience" aria-labelledby="experience-title" className="mt-24">
+        <SectionHeading id="experience-title" index="02" title="Experience" />
+        <ExperienceList items={experience} projectSlugs={projects.map((p) => p.slug)} />
       </section>
 
-      <section aria-labelledby="skills" className="mt-24">
-        <SectionHeading id="skills" index="03" title="Toolbox" />
+      <section id="about" aria-labelledby="about-title" className="mt-24">
+        <SectionHeading id="about-title" index="03" title="About" />
+        <AboutSection bio={bio} education={education} awards={awards} />
+      </section>
+
+      <section id="skills" aria-labelledby="skills-title" className="mt-24">
+        <SectionHeading id="skills-title" index="04" title="Toolbox" />
         <SkillGrid groups={skillGroups} />
       </section>
 

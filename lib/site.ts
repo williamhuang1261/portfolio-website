@@ -23,8 +23,11 @@ export const site = {
     github: "https://github.com/williamhuang1261",
     linkedin: "https://www.linkedin.com/in/william-huang-22870a2b0/",
   },
+  location: "Quebec City, Canada",
   nav: [
-    { href: "/projects", label: "Projects" },
-    { href: "/about", label: "About" },
+    { href: "#work", label: "Work" },
+    { href: "#experience", label: "Experience" },
+    { href: "#about", label: "About" },
+    { href: "#contact", label: "Contact" },
   ] satisfies NavItem[],
 } as const;
