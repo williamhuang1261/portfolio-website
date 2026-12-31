@@ -98,10 +98,10 @@ every write-up and not just mentioned in passing:
 ## 7. Content model
 
 ```ts
-// content/projects/<slug>.mdx frontmatter (Zod schema in lib/content/schema.ts)
+// content/projects/<slug>.mdx frontmatter (Zod schema in lib/content/schema.ts).
+// The slug is the file name; unknown keys fail the build.
 {
   title: string
-  slug: string
   tagline: string                    // one sentence for cards
   tier: "flagship" | "featured" | "secondary"
   order: number
@@ -116,12 +116,12 @@ every write-up and not just mentioned in passing:
     tooling?: string[]                                // ["ASan", "UBSan", "Catch2"]
   }
   links: { demo?: string; repo?: string; docs?: string }
-  cover: string
+  cover?: { src: string; alt: string }
   status?: "live" | "archived" | "in-progress"
 }
 ```
 
-Body: **Overview → Problem → Architecture → Key decisions → Results → What I learned**. MDX
+Body: **Overview → Problem → Architecture (diagram, decisions, code) → Results → Takeaways**. MDX
 components: `<Figure>`, `<Metric>`, `<ArchitectureDiagram>`, `<Decision>`, `<CodeTour>`,
 `<DemoEmbed>`, `<Callout>`.
 

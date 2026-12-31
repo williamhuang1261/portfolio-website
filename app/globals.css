@@ -78,3 +78,33 @@ body {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
+
+/* ---- Project write-ups (MDX) -------------------------------------------------------------- */
+
+/* Inline code; block code is styled by rehype-pretty-code below. */
+.mdx :not(pre) > code {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  padding: 0.1em 0.35em;
+  border: 1px solid var(--rule);
+}
+
+.mdx pre code {
+  font-family: var(--font-mono);
+  display: grid;
+}
+
+/* rehype-pretty-code emits both themes as CSS variables; pick one with the active theme. */
+[data-rehype-pretty-code-figure] span {
+  color: var(--shiki-light);
+}
+
+:root[data-theme="dark"] [data-rehype-pretty-code-figure] span {
+  color: var(--shiki-dark);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) [data-rehype-pretty-code-figure] span {
+    color: var(--shiki-dark);
+  }
+}
