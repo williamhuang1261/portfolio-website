@@ -1,7 +1,7 @@
+import createMDX from "@next/mdx";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
@@ -14,4 +14,17 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Plugins are named by string so Turbopack can load them (functions can't cross into Rust).
+const withMDX = createMDX({
+  options: {
+    remarkPlugins: ["remark-frontmatter", "remark-gfm"],
+    rehypePlugins: [
+      [
+        "rehype-pretty-code",
+        { theme: { light: "github-light", dark: "github-dark-dimmed" }, keepBackground: false },
+      ],
+    ],
+  },
+});
+
+export default withMDX(nextConfig);

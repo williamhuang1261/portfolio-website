@@ -1,0 +1,234 @@
+---
+title: Enterprise-scale vector search
+tagline: A vector search engine written from scratch in C++20, from brute force to 100 million vectors, SSD-resident indexes and a distributed cluster.
+tier: flagship
+order: 1
+date: 2026-12
+status: live
+categories: [systems, ml-infra]
+stack: [C++20, ARM NEON, Apple Accelerate, WebAssembly, TCP networking, CMake, Python]
+metrics:
+  - value: 0.055 ms
+    label: per query at 96% recall on SIFT1M
+  - value: 1.5×
+    label: faster than FAISS HNSW (2.2× hnswlib)
+  - value: 100M
+    label: vectors indexed on a 16 GB laptop
+  - value: 13 → 0.68 ms
+    label: p99 latency with hedged requests
+engineering:
+  architecture: One Index interface and a name-based registry; every index plugs into the same CLI and benchmark harness
+  tests: 72 Catch2 test cases, also run under AddressSanitizer and UBSan
+  ci: GitHub Actions builds the engine to WebAssembly, checks it against exported data, runs a browser smoke test and deploys
+  tooling: [Catch2, ASan, UBSan, CMake, Emscripten]
+links:
+  demo: https://williamhuang1261.github.io/entreprise-scale-vector-search/
+  repo: https://github.com/williamhuang1261/entreprise-scale-vector-search
+  docs: https://github.com/williamhuang1261/entreprise-scale-vector-search/tree/main/docs
+cover:
+  src: /projects/vector-search/cover.png
+  alt: The in-browser playground comparing recall and speed of IVF and HNSW indexes built in the page with the same builds on an Apple M4.
+---
+
+## Overview
+
+Vector search powers retrieval for RAG, recommendations and semantic search: content and queries
+are embedded as vectors, and the engine returns the stored vectors closest to the query. This
+project builds that engine from first principles, one bottleneck at a time, and measures every
+step the same way against exact ground truth on public benchmark datasets.
+
+It runs on a laptop, from brute force up to 100 million vectors, and the same C++ engine is
+compiled to WebAssembly so anyone can build an index and search it [in the browser](https://williamhuang1261.github.io/entreprise-scale-vector-search/#/playground).
+
+## The problem
+
+At scale, vector search hits four walls:
+
+- **Memory.** One million 1536-dimensional embeddings take 6 GB as 32-bit floats.
+- **Compute.** Comparing a query with every stored vector costs O(n) per query.
+- **Index builds.** Indexes make search fast but become expensive to build as data grows.
+- **One machine.** When the data no longer fits, search must be distributed.
+
+The project tackles them in phases: fast exact search, classic approximate indexes, graph indexes,
+compression, SSD-resident indexes, production features, distributed search, and finally adaptive
+search effort as a research direction.
+
+## Architecture
+
+<ArchitectureDiagram
+  caption="The CLI, benchmark harness, WebAssembly build and cluster all talk to indexes through one interface. Kernels and storage sit underneath and know nothing about indexes."
+  layers={[
+    {
+      name: "Entry points",
+      nodes: ["vsearch CLI", "Benchmark harness", "WASM playground", "Cluster coordinator"],
+    },
+    {
+      name: "Interface",
+      nodes: [
+        "Index (build · add · search · save/load)",
+        "Registry",
+        "Params (validated key=value)",
+      ],
+    },
+    {
+      name: "Indexes",
+      nodes: [
+        "Flat",
+        "IVF",
+        "HNSW",
+        "Vamana",
+        "IVF-PQ",
+        "DiskANN-style SSD graph",
+        "k-d tree",
+        "LSH",
+      ],
+    },
+    {
+      name: "Building blocks",
+      nodes: [
+        "SIMD distance kernels",
+        "Quantizers (SQ · PQ · OPQ · RaBitQ)",
+        "k-means",
+        "Top-k",
+        "Write-ahead log",
+      ],
+    },
+    {
+      name: "Storage & I/O",
+      nodes: [
+        "Streaming reader (files, HTTP)",
+        "4 KB SSD sectors, parallel reads",
+        "Binary save/load",
+      ],
+    },
+  ]}
+/>
+
+<Decision title="One small interface for every index">
+  Every index implements the same `Index` interface and registers itself by name. The CLI, the
+  benchmark harness, the WebAssembly build and the shard servers never know which index they hold,
+  so adding a new method is one class and one line in the registry, and every method is measured by
+  the same code.
+</Decision>
+
+<Decision title="Reject unknown parameters">
+  Parameters are `key=value` strings, and keys an index does not accept are an error rather than
+  being ignored. A typo such as `nprob=32` cannot silently produce a misleading benchmark.
+</Decision>
+
+<Decision title="Optional capabilities are explicit">
+  Streaming builds, filters and deletes are opt-in through `supports_streaming()`,
+  `supports_filters()` and `supports_deletes()`. Callers check the capability instead of guessing,
+  and indexes that can't do something are never forced to fake it.
+</Decision>
+
+<CodeSource path="include/vs/index.hpp" href="https://github.com/williamhuang1261/entreprise-scale-vector-search/blob/8c25598466881b5f54677a5485a8f8733c6a0ba6/include/vs/index.hpp#L77-L121">
+
+```cpp
+/// The interface every index implements. Labels are assigned sequentially:
+/// the i-th vector ever added gets label i.
+class Index {
+public:
+    /// Registry name, e.g. "flat".
+    virtual std::string_view type() const = 0;
+    virtual std::size_t size() const = 0;
+    virtual std::size_t memory_bytes() const = 0;
+
+    /// Replace the contents with `base` (training included, for indexes that train).
+    virtual void build(MatrixView<float> base) = 0;
+    /// Streaming build: train() on a sample, then add() the data in batches.
+    virtual bool supports_streaming() const { return false; }
+    virtual bool supports_filters() const { return false; }
+    virtual bool supports_deletes() const { return false; }
+
+    virtual void add(MatrixView<float> vectors) = 0;
+    virtual SearchResult search(MatrixView<float> queries, std::size_t k,
+                                const SearchParams& params) const = 0;
+};
+```
+
+</CodeSource>
+
+### Fast exact search first
+
+Brute force is the ground truth for every other index, so it had to be fast. A hand-written NEON
+kernel keeps four independent accumulators so the CPU can overlap fused multiply-adds, and handles
+the remaining dimensions in a 4-wide and then a scalar tail. Together with matrix multiplication
+for batches and a cheaper top-k, exact search on SIFT1M went from 34 to **4,308 queries/s
+(126×)**.
+
+<CodeSource path="include/vs/kernels.hpp" href="https://github.com/williamhuang1261/entreprise-scale-vector-search/blob/8c25598466881b5f54677a5485a8f8733c6a0ba6/include/vs/kernels.hpp#L120-L146">
+
+```cpp
+template <typename T>
+inline float l2_neon(const float* q, const T* x, std::size_t d) {
+    float32x4_t acc0 = vdupq_n_f32(0), acc1 = vdupq_n_f32(0),
+                acc2 = vdupq_n_f32(0), acc3 = vdupq_n_f32(0);
+    std::size_t i = 0;
+    for (; i + 16 <= d; i += 16) {
+        float32x4_t x0, x1, x2, x3;
+        load16(x + i, x0, x1, x2, x3);  // fp32, or fp16 widened to fp32
+        const float32x4_t d0 = vsubq_f32(vld1q_f32(q + i), x0);
+        const float32x4_t d1 = vsubq_f32(vld1q_f32(q + i + 4), x1);
+        const float32x4_t d2 = vsubq_f32(vld1q_f32(q + i + 8), x2);
+        const float32x4_t d3 = vsubq_f32(vld1q_f32(q + i + 12), x3);
+        acc0 = vfmaq_f32(acc0, d0, d0);
+        acc1 = vfmaq_f32(acc1, d1, d1);
+        acc2 = vfmaq_f32(acc2, d2, d2);
+        acc3 = vfmaq_f32(acc3, d3, d3);
+    }
+    // ... 4-wide and scalar tails
+}
+```
+
+</CodeSource>
+
+## Results
+
+All numbers are from a MacBook Pro with an Apple M4 and 16 GB of RAM, measured against exact
+neighbors. Timings vary by under 3% between runs.
+
+| Phase               | Result                                                                                             |
+| ------------------- | -------------------------------------------------------------------------------------------------- |
+| Exact search        | Brute force from 34 to **4,308 queries/s (126×)** with SIMD, GEMM and a cheaper top-k              |
+| Approximate search  | IVF beats the fastest exact search **9.3×** at 98% recall; k-d trees and LSH lose to brute force   |
+| Graph indexes       | HNSW at **0.055 ms** per query and 96% recall, faster than FAISS and hnswlib                       |
+| Compression         | **100M vectors in 6.3 GiB**, streamed over the network into IVF-PQ: 81% recall at 1,771 queries/s  |
+| Beyond RAM          | **0.67 ms** from SSD at 99% recall with one round trip of parallel reads                           |
+| Production features | No recall loss after replacing the index twice; filtered search keeps 0.97+ recall; crash-safe WAL |
+| Distributed search  | **2.9×** throughput on 4 replicas; hedging cuts p99 from 13 ms to **0.68 ms**                      |
+| Adaptive effort     | Query difficulty leaves **4–5×** headroom; a learned beam saves 13–18% of the work                 |
+
+<Figure
+  src="/projects/vector-search/phase3-libs.png"
+  alt="Recall versus throughput and latency for vsearch HNSW, hnswlib, FAISS HNSW, vsearch IVF and FAISS IVF on SIFT1M and GloVe-100. vsearch HNSW has the highest throughput and lowest latency at every recall level."
+  width={1500}
+  height={1080}
+  caption="Same data, same queries, k=10. vsearch HNSW (blue) leads FAISS and hnswlib on both datasets, in batch throughput and single-thread latency."
+/>
+
+### Distributed search and tail latency
+
+Shard servers sit behind a scatter-gather coordinator that routes queries, rotates over replicas,
+retries on another replica when a connection dies, and sends **hedged requests**: if a shard has
+not answered after a delay, the coordinator asks its other replica and takes whichever answers
+first. With 1% of requests delayed by 10 ms, the p99 drops from 13 ms to the hedge delay.
+
+<Figure
+  src="/projects/vector-search/phase7-tail.png"
+  alt="Tail latency for 1 and 8 shards with and without stragglers and with hedging after 0.5, 1 and 2 ms. Without hedging p99 is above 10 ms; with hedging after 0.5 ms it is about 0.68 ms."
+  width={1275}
+  height={600}
+  caption="Hedging makes the tail equal to the hedge delay, so the delay should sit just above a shard's normal p95."
+/>
+
+## Takeaways
+
+- **Measure against exact ground truth, always.** Every claim above is a recall/speed pair, never
+  speed alone, so no index can look fast by quietly returning worse answers.
+- **Simple methods are often hard to beat.** k-d trees and LSH lost to well-optimized brute force
+  on real embeddings; IVF and graphs won.
+- **On SSD, latency follows round trips, not bytes.** Reading the right sectors in parallel in one
+  round trip mattered more than reading less.
+- **Tail latency is a design choice.** Replicas alone don't fix stragglers; hedged requests turn
+  p99 into a parameter you set.
