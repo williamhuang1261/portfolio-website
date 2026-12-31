@@ -1,3 +1,4 @@
+import { ButtonLink } from "@/components/ui/ButtonLink";
 import type { Project } from "@/lib/content/schema";
 
 const linkLabels = { demo: "Live demo", repo: "Source code", docs: "Write-ups" } as const;
@@ -13,16 +14,9 @@ export function ProjectLinks({ links }: { links: Project["links"] }) {
     <ul className="flex flex-wrap gap-3">
       {entries.map(({ key, href, label }, i) => (
         <li key={key}>
-          <a
-            href={href}
-            className={
-              i === 0
-                ? "inline-block bg-accent px-5 py-3 font-semibold text-accent-ink transition-opacity hover:opacity-85"
-                : "inline-block border border-fg px-5 py-3 font-semibold transition-colors hover:bg-fg hover:text-bg"
-            }
-          >
+          <ButtonLink href={href} variant={i === 0 ? "primary" : "secondary"}>
             {label} ↗
-          </a>
+          </ButtonLink>
         </li>
       ))}
     </ul>

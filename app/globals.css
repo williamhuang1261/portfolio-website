@@ -3,14 +3,15 @@
 /*
  * Design tokens. Colors are set on :root and swapped for dark mode either by the
  * visitor's system preference or by an explicit data-theme on <html> (see lib/theme.ts).
- * Contrast (WCAG): fg/bg > 15:1, muted/bg > 6:1, accent-text/bg > 5:1, accent-ink/accent > 6:1.
+ * Contrast (WCAG): fg/bg > 15:1, muted/bg > 6:1, accent-text/bg > 5:1, accent-ink/accent > 5:1,
+ * accent/bg > 3:1 (large text only).
  */
 :root {
   --bg: #f4f3ef;
   --fg: #0c0c0c;
   --muted: #5e5b55;
   --rule: #d8d6d0;
-  --accent: #ff5a1f; /* Signal orange: fills and large marks only in light mode */
+  --accent: #eb4a12; /* Signal orange, a touch deeper in light mode so large text passes 3:1 */
   --accent-text: #b93a0a; /* Orange that passes AA as body-size text on --bg */
   --accent-ink: #0c0c0c; /* Text placed on an --accent fill */
   color-scheme: light;
