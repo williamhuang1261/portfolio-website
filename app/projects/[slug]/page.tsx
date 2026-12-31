@@ -57,7 +57,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[slug
             width={1280}
             height={860}
             sizes="(min-width: 1152px) 1152px, 100vw"
-            priority
+            preload
             className="h-auto w-full"
           />
         </div>
