@@ -50,16 +50,22 @@ work, so no private code is shown).
 
 ## 4. Site map
 
+**A single page** (changed from multiple pages on 2026-12-31 so a recruiter sees everything in one
+scroll):
+
 ```
-/                      Hero, proof strip, flagship spotlight, featured grid,
-                       experience highlights, skills, contact
-/projects              All projects, filterable by tag (Systems, Backend, ML infra, Full-stack,
-                       C++, Python, Java, TypeScript, Swift…)
-/projects/[slug]       Case study (MDX)
-/about                 Bio, experience, education, awards, skills
+/            #top         Availability badge, headline, CTAs, proof strip
+             #work        01 Selected work: one row per project (pitch, links, cover, metrics);
+                          "How it's built" expands the full write-up in place (<details>)
+                          · More projects (secondary tier)
+             #experience  02 Experience
+             #about       03 About: bio, education, awards
+             #skills      04 Toolbox
+             #contact     Contact panel
 ```
 
-Global: header nav, footer (GitHub · LinkedIn · email), light & dark theme.
+Sticky header with section anchors. Old URLs (`/projects`, `/projects/:slug`, `/about`) redirect
+permanently to the matching anchor.
 
 ## 5. Architecture & clean code in each case study
 
@@ -206,4 +212,7 @@ Rules: server components by default and `"use client"` only where interaction ne
 - Mijoté gets its own project page.
 - No résumé PDF in v1.
 - Accent color: signal orange.
-- Domain: default `*.vercel.app`.
+- Domain: default `*.vercel.app` (live at https://william-portfolio-ten.vercel.app).
+- One-page site; project write-ups expand in place.
+- Contact line: open to internship opportunities.
+- Quant Research Platform numbers come from the repo (19 modules, 594 tests), not the older résumé figures.

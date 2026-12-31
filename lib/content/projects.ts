@@ -2,7 +2,6 @@ import fs from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
 import { z } from "zod";
-import type { Category } from "./categories";
 import { type Project, projectFrontmatterSchema, tiers } from "./schema";
 
 const PROJECTS_DIR = path.join(process.cwd(), "content", "projects");
@@ -27,10 +26,6 @@ export function sortProjects(projects: readonly Project[]): Project[] {
   );
 }
 
-export function filterByCategory(projects: readonly Project[], category: Category | null) {
-  return category ? projects.filter((p) => p.categories.includes(category)) : [...projects];
-}
-
 export function getProjectSlugs(): string[] {
   return fs
     .readdirSync(PROJECTS_DIR)
@@ -44,8 +39,4 @@ export function getAllProjects(): Project[] {
       parseProject(slug, fs.readFileSync(path.join(PROJECTS_DIR, `${slug}.mdx`), "utf8")),
     ),
   );
-}
-
-export function getProject(slug: string): Project | undefined {
-  return getAllProjects().find((project) => project.slug === slug);
 }

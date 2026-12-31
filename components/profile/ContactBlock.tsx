@@ -3,7 +3,11 @@ import { site } from "@/lib/site";
 
 export function ContactBlock() {
   return (
-    <section aria-labelledby="contact-title" className="bg-accent p-8 text-accent-ink sm:p-14">
+    <section
+      id="contact"
+      aria-labelledby="contact-title"
+      className="scroll-mt-24 bg-accent p-8 text-accent-ink sm:p-14"
+    >
       <h2
         id="contact-title"
         className="max-w-3xl text-4xl leading-none font-black tracking-tighter sm:text-6xl"

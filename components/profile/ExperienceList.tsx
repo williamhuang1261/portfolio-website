@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Tag } from "@/components/ui/Tag";
 import type { Experience } from "@/content/profile";
 import { formatPeriod } from "@/lib/format";
@@ -7,7 +6,7 @@ type ExperienceListProps = {
   items: Experience[];
   /** Compact shows the one-line headline; full shows every highlight and the tools. */
   variant?: "compact" | "full";
-  /** Slugs of project pages that exist, so links are only shown when they resolve. */
+  /** Slugs of projects on the page, so links are only shown when they resolve. */
   projectSlugs?: readonly string[];
 };
 
@@ -21,7 +20,7 @@ export function ExperienceList({
       {items.map((item) => {
         const projectHref =
           item.projectSlug && projectSlugs.includes(item.projectSlug)
-            ? `/projects/${item.projectSlug}`
+            ? `#${item.projectSlug}`
             : undefined;
         return (
           <li key={item.company} className="grid gap-3 py-8 md:grid-cols-[14rem_1fr] md:gap-8">
@@ -54,9 +53,9 @@ export function ExperienceList({
               {(projectHref || item.url) && (
                 <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 font-mono text-sm font-semibold">
                   {projectHref && (
-                    <Link href={projectHref} className="text-accent-text hover:underline">
-                      Case study →
-                    </Link>
+                    <a href={projectHref} className="text-accent-text hover:underline">
+                      See the project ↑
+                    </a>
                   )}
                   {item.url && (
                     <a href={item.url} className="text-accent-text hover:underline">

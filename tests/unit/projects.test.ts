@@ -1,12 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  filterByCategory,
-  getAllProjects,
-  parseProject,
-  sortProjects,
-} from "@/lib/content/projects";
+import { getAllProjects, parseProject, sortProjects } from "@/lib/content/projects";
+import { experience } from "@/content/profile";
 import type { Project } from "@/lib/content/schema";
 
 const validSource = `---
@@ -63,21 +59,6 @@ describe("sortProjects", () => {
   });
 });
 
-describe("filterByCategory", () => {
-  const projects = [
-    project({ slug: "a", categories: ["systems"] }),
-    project({ slug: "b", categories: ["backend", "full-stack"] }),
-  ];
-
-  it("returns everything without a category", () => {
-    expect(filterByCategory(projects, null)).toHaveLength(2);
-  });
-
-  it("keeps projects in the category", () => {
-    expect(filterByCategory(projects, "full-stack").map((p) => p.slug)).toEqual(["b"]);
-  });
-});
-
 describe("content/projects", () => {
   it("every project file is valid and slugs are unique", () => {
     const projects = getAllProjects();
@@ -100,6 +81,13 @@ describe("content/projects", () => {
         cover.width,
         cover.height,
       ]);
+    }
+  });
+
+  it("experience entries only link to projects that exist", () => {
+    const slugs = new Set(getAllProjects().map((p) => p.slug));
+    for (const item of experience) {
+      if (item.projectSlug) expect(slugs.has(item.projectSlug), item.company).toBe(true);
     }
   });
 });
