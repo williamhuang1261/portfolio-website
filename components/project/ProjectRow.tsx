@@ -28,7 +28,7 @@ export async function ProjectRow({ project, index }: ProjectRowProps) {
     <article
       id={project.slug}
       aria-labelledby={`${project.slug}-title`}
-      className="scroll-mt-24 border-t-2 border-fg py-10 sm:py-14"
+      className="border-t-2 border-fg py-10 sm:py-14"
     >
       <div
         className={`grid gap-8 ${project.cover ? "lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start" : ""}`}

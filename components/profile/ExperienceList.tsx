@@ -4,17 +4,11 @@ import { formatPeriod } from "@/lib/format";
 
 type ExperienceListProps = {
   items: Experience[];
-  /** Compact shows the one-line headline; full shows every highlight and the tools. */
-  variant?: "compact" | "full";
   /** Slugs of projects on the page, so links are only shown when they resolve. */
   projectSlugs?: readonly string[];
 };
 
-export function ExperienceList({
-  items,
-  variant = "full",
-  projectSlugs = [],
-}: ExperienceListProps) {
+export function ExperienceList({ items, projectSlugs = [] }: ExperienceListProps) {
   return (
     <ol className="divide-y divide-rule border-y border-rule">
       {items.map((item) => {
@@ -34,22 +28,16 @@ export function ExperienceList({
                 {item.company}
                 <span className="font-normal text-muted"> · {item.role}</span>
               </h3>
-              {variant === "compact" ? (
-                <p className="mt-2 text-muted">{item.headline}</p>
-              ) : (
-                <>
-                  <ul className="mt-4 list-disc space-y-2 pl-5 marker:text-accent">
-                    {item.highlights.map((highlight) => (
-                      <li key={highlight}>{highlight}</li>
-                    ))}
-                  </ul>
-                  <div className="mt-4 flex flex-wrap gap-1.5">
-                    {item.tools.map((tool) => (
-                      <Tag key={tool}>{tool}</Tag>
-                    ))}
-                  </div>
-                </>
-              )}
+              <ul className="mt-4 list-disc space-y-2 pl-5 marker:text-accent">
+                {item.highlights.map((highlight) => (
+                  <li key={highlight}>{highlight}</li>
+                ))}
+              </ul>
+              <div className="mt-4 flex flex-wrap gap-1.5">
+                {item.tools.map((tool) => (
+                  <Tag key={tool}>{tool}</Tag>
+                ))}
+              </div>
               {(projectHref || item.url) && (
                 <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 font-mono text-sm font-semibold">
                   {projectHref && (

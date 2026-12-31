@@ -7,8 +7,6 @@ export type Experience = {
   location: string;
   start: string;
   end?: string;
-  /** One line used on the home page. */
-  headline: string;
   highlights: string[];
   tools: string[];
   url?: string;
@@ -48,7 +46,6 @@ export const experience: Experience[] = [
     location: "Montreal, QC",
     start: "2026-05",
     end: "2026-08",
-    headline: "Cut operator deployment time 78% for electronic trading infrastructure.",
     highlights: [
       "Reduced operator deployment time 78% for electronic trading infrastructure by redesigning load balancer deployment.",
       "Slashed recurring operator errors 40% by building new automation tooling for routine operations tasks.",
@@ -61,8 +58,6 @@ export const experience: Experience[] = [
     role: "Founder & CEO",
     location: "Quebec, QC",
     start: "2025-04",
-    headline:
-      "Leading an 8-person team building a full-stack recipe-sharing platform, now in beta.",
     highlights: [
       "Led an 8-member team building a full-stack recipe-sharing social platform, now in beta with 50+ testers.",
       "Lowered recipe recommendation query latency 60% by designing an AI search algorithm using locality-sensitive hashing.",
@@ -78,7 +73,6 @@ export const experience: Experience[] = [
     location: "Quebec, QC",
     start: "2025-05",
     end: "2025-07",
-    headline: "Shortened backtesting time 21% and deployment time 59% across $65M+ in fund assets.",
     highlights: [
       "Built algorithms for signal detection, financial modeling, backtesting and BI across $65M+ in fund assets.",
       "Shortened backtesting execution time 21% through architectural and algorithmic improvements.",

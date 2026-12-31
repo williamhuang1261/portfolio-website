@@ -6,7 +6,7 @@ export function ContactBlock() {
     <section
       id="contact"
       aria-labelledby="contact-title"
-      className="scroll-mt-24 bg-accent p-8 text-accent-ink sm:p-14"
+      className="bg-accent p-8 text-accent-ink sm:p-14"
     >
       <h2
         id="contact-title"

@@ -20,7 +20,7 @@ export default function Home() {
       <Hero />
       <ProofStrip />
 
-      <section id="work" aria-labelledby="work-title" className="mt-24 scroll-mt-24">
+      <section id="work" aria-labelledby="work-title" className="mt-24">
         <SectionHeading id="work-title" index="01" title="Selected work" />
         {main.map((project, i) => (
           <ProjectRow key={project.slug} project={project} index={i + 1} />
@@ -37,17 +37,17 @@ export default function Home() {
         )}
       </section>
 
-      <section id="experience" aria-labelledby="experience-title" className="mt-24 scroll-mt-24">
+      <section id="experience" aria-labelledby="experience-title" className="mt-24">
         <SectionHeading id="experience-title" index="02" title="Experience" />
         <ExperienceList items={experience} projectSlugs={projects.map((p) => p.slug)} />
       </section>
 
-      <section id="about" aria-labelledby="about-title" className="mt-24 scroll-mt-24">
+      <section id="about" aria-labelledby="about-title" className="mt-24">
         <SectionHeading id="about-title" index="03" title="About" />
         <AboutSection bio={bio} education={education} awards={awards} />
       </section>
 
-      <section id="skills" aria-labelledby="skills-title" className="mt-24 scroll-mt-24">
+      <section id="skills" aria-labelledby="skills-title" className="mt-24">
         <SectionHeading id="skills-title" index="04" title="Toolbox" />
         <SkillGrid groups={skillGroups} />
       </section>
