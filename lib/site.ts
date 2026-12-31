@@ -1,3 +1,15 @@
+/**
+ * Canonical origin for metadata and links: an explicit NEXT_PUBLIC_SITE_URL, else the production
+ * domain Vercel provides at build time, else localhost for development.
+ */
+function siteUrl(): string {
+  if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL;
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
+  }
+  return "http://localhost:3000";
+}
+
 export type NavItem = { href: string; label: string };
 
 export const site = {
@@ -5,7 +17,7 @@ export const site = {
   title: "William Huang — Systems, backend & ML infrastructure",
   description:
     "Software engineer building fast systems, backends and ML infrastructure, and shipping full-stack products.",
-  url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+  url: siteUrl(),
   email: "william.huang.1261@gmail.com",
   links: {
     github: "https://github.com/williamhuang1261",
